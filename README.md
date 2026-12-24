@@ -1,3 +1,9 @@
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/xbbmax1/tidereel-open-world/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/xbbmax1/tidereel-open-world/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
+Built for the [make.fun best open world game bounty](https://make.fun/bounty/best-open-world-game-20261224-0000).
+
 # TIDEREEL — every road becomes a river when the tide bell rings
 
 **14 landmarks · 36 quests · 4 vehicles · 24 species · 6 bells · 3 endings · 1 drowning map**
