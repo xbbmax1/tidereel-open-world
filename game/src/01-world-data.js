@@ -3,7 +3,7 @@
 // so Node tests can import it and prove the quantified hook is true in code.
 
 export const WORLD = { w: 5200, h: 3800, name: 'Tidereel Isle' };
-export const HOOK = '14 named landmarks · 36 quests · 4 vehicles · 3 endings · 1 drowning map';
+export const HOOK = '14 landmarks · 36 quests · 4 vehicles · 24 species · 6 bells · 3 endings · 1 drowning map';
 
 // id, name, x, y, icon, biome, keeper (named NPC), blurb
 export const LANDMARKS = [

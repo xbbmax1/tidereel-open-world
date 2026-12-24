@@ -43,6 +43,31 @@ export function tideAt(t) {
   return { t: ct, phase: phase.id, label: phase.label, icon: phase.icon, flood, nextFlip, warn };
 }
 
+// ---- Wind + tide forecast: planning is a system, not a guess -------------
+// Wind rotates slowly all day; tailwinds speed boat & glider, headwinds bite.
+export function windAt(t) {
+  const angle = (t / CYCLE) * Math.PI * 2 + Math.sin(t * 0.011) * 0.7;
+  const strength = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.017 + 1.3));
+  const dirs = ['E','SE','S','SW','W','NW','N','NE'];
+  return { angle, strength, label: dirs[Math.round(((angle % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) / (Math.PI/4)) % 8] };
+}
+export function windMul(mover, heading, wind) {
+  if (mover !== 'boat' && mover !== 'glider') return 1;
+  return 1 + Math.cos(heading - wind.angle) * 0.22 * wind.strength;
+}
+// What the bell does next, and which vehicle the next world wants.
+export function tideForecast(tide) {
+  const next = { day:'dusk — water rising', dusk:'NIGHT — canals',
+                 night:'dawn — water draining', dawn:'DAY — dry roads' }[tide.phase];
+  const ride = tide.flood > 0.55 ? '⛵ sail streets'
+             : tide.phase === 'dusk' ? '⛵ find a boat'
+             : tide.phase === 'dawn' ? '🏎 wheels soon'
+             : '🏎 buggy & bike';
+  return { next, ride };
+}
+// Delivery streak: consecutive completions pay a growing shell bonus.
+export const streakBonus = streak => Math.min(Math.max(streak - 1, 0), 5) * 3;
+
 // ---- Surface passability: the rule the whole game pivots on ---------------
 // surface: 'road' | 'river' | 'sea' | 'land' | 'sand' | 'steep'
 // mover:   'foot' | 'bike' | 'buggy' | 'boat' | 'glider'
@@ -113,7 +138,8 @@ export const nearestLandmark = (x, y) =>
 // ---- Save shape (localStorage in the browser, plain object in tests) ------
 export function freshSave() {
   return { v: 1, shells: 25, bells: [], questsDone: [], codex: [], upgrades: { engine:0, sails:0, wings:0, lantern:0 },
-           kits: 1, pos: [1080, 2640], tideT: 20, playtime: 0, ending: null, photos: 0 };
+           kits: 1, pos: [1080, 2640], tideT: 20, playtime: 0, ending: null, photos: 0,
+           discovered: [], streak: 0, bestStreak: 0 };
 }
 export function serializeSave(s) { return JSON.stringify(s); }
 export function parseSave(text) {

@@ -1,7 +1,7 @@
 // test.mjs — headless proof that the quantified hook is true in code and the
 // island is traversable by day and by night. Run: node test.mjs
 import { LANDMARKS, QUESTS, VEHICLES, ENDINGS, SPECIES, BELLS, LM } from './game/src/01-world-data.js';
-import { tideAt, passability, findRoute, freshSave, serializeSave, parseSave } from './game/src/02-tide-engine.js';
+import { tideAt, passability, findRoute, freshSave, serializeSave, parseSave, windAt, windMul, tideForecast, streakBonus } from './game/src/02-tide-engine.js';
 import { buildWorld, biomeAt, isLand } from './game/src/03-terrain.js';
 import { questState, vexProgress, raceVerdict, finaleReady } from './game/src/05-quests.js';
 
@@ -80,6 +80,19 @@ const s2 = freshSave(); s2.shells = 321; s2.questsDone = ['story0', 'photo3']; s
 const back = parseSave(serializeSave(s2));
 ok(back.shells === 321 && back.questsDone.length === 2 && back.bells[0] === 'windmill', 'save/load roundtrip');
 ok(parseSave('not json') === null && parseSave('{"v":9}') === null, 'corrupt saves rejected');
+
+console.log('— v2 systems: forecast, wind, streak, discovery —');
+ok(tideForecast(tideAt(30)).next.includes('dusk'), 'forecast: day warns of dusk');
+ok(tideForecast(tideAt(160)).ride.includes('sail'), 'forecast: night says sail the streets');
+ok(windMul('boat', windAt(100).angle, windAt(100)) > 1, 'tailwind speeds the boat');
+ok(windMul('boat', windAt(100).angle + Math.PI, windAt(100)) < 1, 'headwind bites the boat');
+ok(windMul('buggy', 0, windAt(100)) === 1, 'wind ignores wheels');
+ok(streakBonus(1) === 0 && streakBonus(3) === 6 && streakBonus(99) === 15, 'streak bonus grows, capped');
+const sv = freshSave();
+ok(Array.isArray(sv.discovered) && sv.streak === 0, 'save carries discovery + streak');
+sv.discovered = ['harbor','lighthouse']; sv.streak = 4;
+const sv2 = parseSave(serializeSave(sv));
+ok(sv2.discovered.length === 2 && sv2.streak === 4, 'discovery/streak survive save roundtrip');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

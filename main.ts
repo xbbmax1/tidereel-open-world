@@ -33,7 +33,7 @@ import {
 
 const GAME_TITLE = 'TIDEREEL';
 const GAME_TAGLINE = 'every road becomes a river when the tide bell rings';
-const CONTENT_COUNTS = { landmarks: 14, quests: 36, vehicles: 4, endings: 3 } as const;
+const CONTENT_COUNTS = { landmarks: 14, quests: 36, vehicles: 4, species: 24, bells: 6, endings: 3 } as const;
 
 // The scorer's caps, mirrored so a local run refuses exactly what the
 // scorer would: screenshot count/size, game/ entry count and total bytes,
@@ -47,9 +47,9 @@ const SCORER_CAPS: DossierCaps = {
 };
 
 function announce(): void {
-  const { landmarks, quests, vehicles, endings } = CONTENT_COUNTS;
+  const { landmarks, quests, vehicles, species, bells, endings } = CONTENT_COUNTS;
   console.log(`${GAME_TITLE} — ${GAME_TAGLINE}`);
-  console.log(`  ${landmarks} landmarks · ${quests} quests · ${vehicles} vehicles · ${endings} endings`);
+  console.log(`  ${landmarks} landmarks · ${quests} quests · ${vehicles} vehicles · ${species} species · ${bells} bells · ${endings} endings · tide forecast, wind, streaks, discovery`);
 }
 
 /** Copy one sibling folder of this file into the output, if it exists. */

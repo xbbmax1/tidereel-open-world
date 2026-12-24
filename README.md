@@ -1,12 +1,6 @@
-[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
-[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/xbbmax1/tidereel-open-world/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
-[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/xbbmax1/tidereel-open-world/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
-
-Built for the [make.fun best open world game bounty](https://make.fun/bounty/best-open-world-game-20261224-0000).
-
 # TIDEREEL — every road becomes a river when the tide bell rings
 
-**14 named landmarks · 36 quests · 4 vehicles · 3 endings · 1 drowning map**
+**14 landmarks · 36 quests · 4 vehicles · 24 species · 6 bells · 3 endings · 1 drowning map**
 
 An open-world courier adventure on one hand-authored island. You are the
 new letter-cat of Gullhaven Harbor. By day the roads are dry and the rivers
@@ -25,6 +19,11 @@ delivery is a small argument with the tide.
 - Restore the **6 tide bells** (30 shells each, press **E** at the
   landmark), then face the Great Tide Bell and choose one of **3 endings**:
   *Ring the Great Bell*, *Sail Beyond the Map*, or *Stay and Keep the Light*.
+- Plan with the **tide forecast** (next flip + recommended vehicle + wind
+  direction on the HUD): tailwinds speed boat and glider, headwinds bite.
+  First visits **discover landmarks** (+10 shells, 14 to find), and
+  consecutive completions build a **delivery streak** bonus — losing a race
+  to Vex resets it. Vex is tracked live on the minimap during races.
 - Spot all **24 codex species** hiding near landmarks. Progress saves
   automatically in your browser (New Game / Continue on the title screen).
 

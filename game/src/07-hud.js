@@ -3,7 +3,7 @@
 // ending screens. Every screen registers click zones for the mouse.
 
 import { WORLD, LANDMARKS, LM, QUESTS, SPECIES, VEHICLES, ENDINGS, HOOK, UPGRADES, BELLS } from './01-world-data.js';
-import { clamp, dist } from './02-tide-engine.js';
+import { clamp, dist, tideForecast, windAt } from './02-tide-engine.js';
 import { questState, objectiveText, objectivePoint, campaignLine, statsLine, BELL_COST } from './05-quests.js';
 
 export const INK = '#2c2418', PAPER = 'rgba(253,246,228,0.94)', TEAL = '#147d78', GOLD = '#d9a83a';
@@ -64,12 +64,13 @@ export function drawHUD(g, G) {
     text(g, 'Tab: quest log · E: talk / ride · M: map', 32, 98, 12.5, '#5a4a34');
   }
   // Top-centre: tide clock — the most important number on the island.
-  const tw = 300;
-  panel(g, W / 2 - tw / 2, 16, tw, 58, 14, tide.warn ? 'rgba(255,232,200,0.96)' : PAPER);
-  text(g, `${tide.icon} ${tide.label}`, W / 2, 41, 16.5, tide.warn ? '#b3541e' : INK, true, 'center', 'Georgia, serif');
+  const tw = 372, fc = tideForecast(tide), wind = windAt(G.tideT || 0);
+  panel(g, W / 2 - tw / 2, 16, tw, 82, 14, tide.warn ? 'rgba(255,232,200,0.96)' : PAPER);
+  text(g, `${tide.icon} ${tide.label}`, W / 2, 40, 16.5, tide.warn ? '#b3541e' : INK, true, 'center', 'Georgia, serif');
   const frac = 1 - tide.nextFlip / (tide.phase === 'day' || tide.phase === 'night' ? 90 : 30);
-  bar(g, W / 2 - 118, 52, 170, frac, tide.flood > 0.5 ? '#3d97bd' : GOLD);
-  text(g, `bell in ${mmss(tide.nextFlip)}`, W / 2 + 62, 61, 13, '#5a4a34', true);
+  bar(g, W / 2 - 150, 50, 190, frac, tide.flood > 0.5 ? '#3d97bd' : GOLD);
+  text(g, `bell in ${mmss(tide.nextFlip)}`, W / 2 + 52, 59, 13, '#5a4a34', true);
+  text(g, `next: ${fc.next} · ${fc.ride} · wind ${wind.label}`, W / 2, 86, 12, TEAL, true, 'center');
   // Bottom-left: body + vehicle.
   panel(g, 16, H - 118, 292, 102);
   const veh = VEHICLES.find(v => v.id === player.vehicle);
@@ -84,8 +85,8 @@ export function drawHUD(g, G) {
   text(g, `🔔 ${save.bells.length}/6 bells`, W - 32, H - 88, 16, TEAL, true, 'right');
   text(g, `✉ ${save.questsDone.length}/36 quests`, W - 292, H - 58, 14.5, '#5a4a34', true);
   text(g, `🦋 ${save.codex.length}/24 species`, W - 32, H - 58, 14.5, '#5a4a34', true, 'right');
-  text(g, `🔧 ${save.kits} repair kits (R)`, W - 292, H - 32, 13, '#5a4a34');
-  text(g, G.muted ? '🔇 sound off (N)' : '🔊 sound on (N)', W - 32, H - 32, 13, '#5a4a34', false, 'right');
+  text(g, `🔥 streak ×${save.streak || 0}`, W - 292, H - 32, 13.5, '#a34d2e', true);
+  text(g, `🧭 ${(save.discovered || []).length}/14 landmarks found`, W - 32, H - 32, 13.5, '#5a4a34', true, 'right');
   drawMinimap(g, G);
   // Context prompt, centre-bottom.
   if (G.prompt) {
@@ -123,6 +124,11 @@ export function drawMinimap(g, G) {
     text(g, '◎', sx(pt.x), sy(pt.y) + 5, 15, '#ff5a3c', true, 'center');
   }
   if (G.waypoint) text(g, '⚑', sx(G.waypoint.x), sy(G.waypoint.y) + 5, 15, '#147d78', true, 'center');
+  if (G.vexPos) { // rival courier, live on the minimap
+    g.fillStyle = '#ff5a3c'; g.strokeStyle = '#fff'; g.lineWidth = 2;
+    g.beginPath(); g.arc(sx(G.vexPos[0]), sy(G.vexPos[1]), 6, 0, 7); g.fill(); g.stroke();
+    text(g, 'VEX', sx(G.vexPos[0]), sy(G.vexPos[1]) - 10, 10.5, '#c0392b', true, 'center');
+  }
   // Player arrow.
   g.save(); g.translate(sx(player.x), sy(player.y)); g.rotate(player.angle);
   g.fillStyle = '#ffffff'; g.strokeStyle = INK; g.lineWidth = 1.6;
@@ -269,14 +275,14 @@ export function drawBanner(g, G) {
   if (age > life) return;
   const a = clamp(Math.min(age / 0.35, (life - age) / 0.6), 0, 1);
   g.save(); g.globalAlpha = a;
-  const y = 104;
-  let size = 40;
+  const y = 108;
+  let size = 33;
   g.font = `700 ${size}px Georgia, serif`;
   while (g.measureText(b.title).width > G.W - 570 && size > 24) { size -= 2; g.font = `700 ${size}px Georgia, serif`; }
-  const w = Math.max(g.measureText(b.title).width, 420) + 90;
-  panel(g, G.W / 2 - w / 2, y, w, b.sub ? 100 : 74, 16, 'rgba(24,38,50,0.88)');
-  text(g, b.title, G.W / 2, y + 50, size, '#ffe9b8', true, 'center', 'Georgia, serif');
-  if (b.sub) text(g, b.sub, G.W / 2, y + 82, 16.5, '#d8ecf4', false, 'center');
+  const w = Math.max(g.measureText(b.title).width, 420) + 70;
+  panel(g, G.W / 2 - w / 2, y, w, b.sub ? 76 : 58, 16, 'rgba(24,38,50,0.86)');
+  text(g, b.title, G.W / 2, y + 40, size, '#ffe9b8', true, 'center', 'Georgia, serif');
+  if (b.sub) text(g, b.sub, G.W / 2, y + 66, 15.5, '#d8ecf4', false, 'center');
   g.restore();
 }
 export function drawToast(g, G) {

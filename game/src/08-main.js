@@ -3,7 +3,7 @@
 // bells ring. Rendering is layered canvas 2D over the painted ground.
 
 import { WORLD, LANDMARKS, LM, VEHICLES, VEHICLE_HOME, SPECIES, QUESTS, BELLS, WORKSHOPS, UPGRADES } from './01-world-data.js';
-import { rng, clamp, lerp, dist, tideAt, passability, findRoute, nearestLandmark, freshSave, serializeSave, parseSave } from './02-tide-engine.js';
+import { rng, clamp, lerp, dist, tideAt, passability, findRoute, nearestLandmark, freshSave, serializeSave, parseSave, windAt, windMul, streakBonus } from './02-tide-engine.js';
 import { buildWorld, paintGround, biomeAt, heightAt, coastR } from './03-terrain.js';
 import { drawDecor, drawHouse, drawLamp, drawLandmark, drawCat, drawVehicle, drawNPC, drawSpecies, shadow } from './04-sprites.js';
 import { questById, objectivePoint, vexProgress, raceVerdict, bellsRestored, finaleReady, BELL_COST } from './05-quests.js';
@@ -23,7 +23,7 @@ const G = {
   W: 1280, H: 800, time: 0, screen: 'title', overlay: null, mouse: { x: 0, y: 0 },
   clickZones: [], ground, world, save: freshSave(), hasSave: false, muted: false,
   tide: tideAt(20), tideT: 20, activeQuest: null, questStage: 'pickup', raceTimer: 0,
-  vexProgress: 0, routePts: [], waypoint: null, banner: null, toast: null,
+  vexProgress: 0, vexPos: null, routePts: [], waypoint: null, banner: null, toast: null,
   dialogue: null, prompt: null, photoCard: null, nearestId: 'harbor', statsPanel: false,
 };
 const player = { x: 1080, y: 2640, vx: 0, vy: 0, angle: -0.4, speed: 0, vehicle: null,
@@ -83,8 +83,11 @@ function trackQuest(id, silent = false) {
 }
 function completeQuest(q, extraLine = '') {
   if (!G.save.questsDone.includes(q.id)) G.save.questsDone.push(q.id);
-  G.save.shells += q.reward;
-  banner('✉ QUEST COMPLETE', `${q.title} · +${q.reward} 🐚 ${extraLine}`, 3.4);
+  G.save.streak = (G.save.streak || 0) + 1;
+  G.save.bestStreak = Math.max(G.save.bestStreak || 0, G.save.streak);
+  const bonus = streakBonus(G.save.streak);
+  G.save.shells += q.reward + bonus;
+  banner('✉ QUEST COMPLETE', `${q.title} · +${q.reward} 🐚${bonus ? ` · streak ×${G.save.streak} +${bonus} 🐚` : ''} ${extraLine}`, 3.4);
   sfx.fanfare();
   G.activeQuest = null;
   const nextStory = QUESTS.find(s => s.type === 'story' && !G.save.questsDone.includes(s.id));
@@ -107,7 +110,7 @@ function questArrival() {
   } else if (q.type === 'race') {
     const verdict = raceVerdict(G.raceTimer, q.par, G.vexProgress >= 1);
     if (verdict.win) completeQuest(q, `· ${verdict.label}`);
-    else { banner('🏁 VEX WINS', verdict.label, 3.4); G.activeQuest = null; }
+    else { G.save.streak = 0; banner('🏁 VEX WINS', verdict.label, 3.4); G.activeQuest = null; }
   }
 }
 function takePhoto() {
@@ -269,6 +272,14 @@ function update(dt) {
   if (routeTimer <= 0) { computeRoute(); routeTimer = 1.2; }
   G.nearestId = nearestLandmark(player.x, player.y).id;
   G.prompt = computePrompt();
+  { // First-visit discovery: the island pays you to notice it.
+    const near = LM[G.nearestId];
+    if (!G.save.discovered.includes(near.id) && dist(player.x, player.y, near.x, near.y) < 210) {
+      G.save.discovered.push(near.id); G.save.shells += 10;
+      toast(`🧭 Discovered ${near.name} · +10 🐚 (${G.save.discovered.length}/14)`);
+      sfx.chime(); persist();
+    }
+  }
 
   // Movement.
   const surface = world.surfaceAt(player.x, player.y);
@@ -291,7 +302,7 @@ function update(dt) {
       const up = v.id === 'engine' ? 0 : 0; void up;
       const upgradeMul = mover === 'boat' ? 1 + G.save.upgrades.sails * 0.14
                        : mover === 'glider' ? 1 : 1 + G.save.upgrades.engine * 0.12;
-      let top = v.top * upgradeMul * surfMul;
+      let top = v.top * upgradeMul * surfMul * windMul(mover, player.angle, windAt(G.tideT));
       if (player.fuel <= 0 && mover !== 'bike' && mover !== 'glider') top *= 0.28;
       if (v.damage > 0.6) top *= 0.65;
       const fwd = Math.hypot(player.vx, player.vy) * Math.sign(player.vx * Math.cos(player.angle) + player.vy * Math.sin(player.angle) || 1);
@@ -409,7 +420,8 @@ function update(dt) {
   if (G.activeQuest?.type === 'race' && G.questStage === 'deliver') {
     G.raceTimer += dt;
     G.vexProgress = vexProgress(G.raceTimer, G.activeQuest.par, G.tide.flood);
-  }
+    G.vexPos = routePointAt(G.vexProgress);
+  } else G.vexPos = null;
   questArrival();
   // Ambient life.
   for (const c of clouds) { c.x += c.v * dt; if (c.x > WORLD.w + 400) c.x = -400; }
@@ -482,10 +494,25 @@ function render() {
   g.globalAlpha = 1;
   // Route line in the world + objective beam.
   if (G.screen === 'play' && G.routePts.length > 1) {
-    g.strokeStyle = 'rgba(255,90,60,0.85)'; g.lineWidth = 5; g.setLineDash([3, 15]);
-    g.lineDashOffset = -G.time * 38; g.lineCap = 'round';
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(255,246,224,0.9)'; g.lineWidth = 13;
+    g.beginPath(); G.routePts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    g.strokeStyle = '#ff5a3c'; g.lineWidth = 7; g.setLineDash([4, 18]);
+    g.lineDashOffset = -G.time * 44;
     g.beginPath(); G.routePts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
     g.setLineDash([]);
+    // Direction chevrons so the route reads at thumbnail size.
+    for (let i = 1; i < G.routePts.length; i++) {
+      const [x1, y1] = G.routePts[i - 1], [x2, y2] = G.routePts[i];
+      const seg = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1);
+      for (let d = 90; d < seg; d += 170) {
+        const cx = x1 + Math.cos(a) * d, cy = y1 + Math.sin(a) * d;
+        g.save(); g.translate(cx, cy); g.rotate(a);
+        g.fillStyle = '#ff5a3c'; g.strokeStyle = '#fff6e0'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(17, 0); g.lineTo(-11, -12); g.lineTo(-5, 0); g.lineTo(-11, 12); g.closePath();
+        g.fill(); g.stroke(); g.restore();
+      }
+    }
   }
   if (G.screen === 'play' && G.activeQuest) {
     const pt = objectivePoint(G.activeQuest, G.questStage);
@@ -539,21 +566,31 @@ function render() {
   if (G.activeQuest?.type === 'race' && G.questStage === 'deliver') {
     const vp = routePointAt(G.vexProgress);
     if (vp) drawList.push({ y: vp[1], fn: () => {
-      drawVehicle(g, 'buggy', vp[0], vp[1], vp[2], G.time, { cat: true, night });
-      HUD.text(g, '🏁 VEX', vp[0], vp[1] - 62, 17, '#ff5a3c', true, 'center');
+      g.strokeStyle = '#ff5a3c'; g.lineWidth = 5;
+      g.beginPath(); g.ellipse(vp[0], vp[1] + 16, 58, 22, 0, 0, 7); g.stroke();
+      drawVehicle(g, 'buggy', vp[0], vp[1], vp[2], G.time, { cat: true, night, scale: 1.35 });
+      HUD.panel(g, vp[0] - 52, vp[1] - 104, 104, 32, 16, 'rgba(192,57,43,0.92)');
+      HUD.text(g, '🏁 VEX', vp[0], vp[1] - 81, 18, '#ffffff', true, 'center');
     } });
   }
   if (G.screen === 'play') drawList.push({ y: player.y + (player.vehicle === 'glider' ? 400 : 0), fn: () => {
     const surf = world.surfaceAt(player.x, player.y);
+    const pulse = 1 + Math.sin(G.time * 4) * 0.07;
+    g.strokeStyle = '#ffffff'; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(player.x, player.y + 20, 66 * pulse, 25 * pulse, 0, 0, 7); g.stroke();
+    g.strokeStyle = '#147d78'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(player.x, player.y + 20, 66 * pulse, 25 * pulse, 0, 0, 7); g.stroke();
     if (player.vehicle) {
       const v = vehicles.find(v => v.id === player.vehicle);
       const lift = player.vehicle === 'glider' ? 46 : 0;
       drawVehicle(g, player.vehicle, player.x, player.y - lift, player.angle, player.anim,
-                  { cat: true, damage: v.damage, night, alt: lift, scale: player.vehicle === 'glider' ? 1.5 : 1.3 });
+                  { cat: true, damage: v.damage, night, alt: lift, scale: player.vehicle === 'glider' ? 1.65 : 1.48 });
     } else {
       drawCat(g, player.x, player.y, player.angle, player.anim,
-              { speed: clamp(player.speed / 270, 0, 1), swim: surf === 'sea' || (surf === 'river' && flood < 0.4), scale: 1.28 });
+              { speed: clamp(player.speed / 270, 0, 1), swim: surf === 'sea' || (surf === 'river' && flood < 0.4), scale: 1.45 });
     }
+    HUD.panel(g, player.x - 44, player.y - 118, 88, 30, 15, 'rgba(20,125,120,0.94)');
+    HUD.text(g, '▼ YOU', player.x, player.y - 96, 17, '#ffffff', true, 'center');
   } });
   drawList.sort((a, b) => a.y - b.y).forEach(d => d.fn());
   // Landmark name plates.
@@ -789,7 +826,8 @@ function startGame(continuing) {
 function stageShot(name) {
   G.screen = 'play'; G.overlay = null; G.dialogue = null; dialogueQueue = [];
   G.save = Object.assign(freshSave(), {
-    shells: 184, bells: ['lighthouse', 'windmill'],
+    shells: 184, bells: ['lighthouse', 'windmill'], streak: 4, bestStreak: 6,
+    discovered: LANDMARKS.slice(0, 9).map(l => l.id),
     questsDone: QUESTS.slice(0, 9).map(q => q.id),
     codex: SPECIES.slice(0, 9).map(s => s.id), kits: 3, photos: 7,
     upgrades: { engine: 1, sails: 1, wings: 1, lantern: 1 },
@@ -806,9 +844,9 @@ function stageShot(name) {
     G.tideT = 34;
     const [x, y, ang] = roadPt('orchard', 'harbor', 0.58);
     Object.assign(player, { x, y, angle: ang, vehicle: 'buggy', speed: 392, fuel: 78, health: 92, stamina: 84 });
-    cam.x = x - 250; cam.y = y - 10; cam.zoom = 0.7;
+    cam.x = x - 90; cam.y = y - 150; cam.zoom = 0.84;
     trackQuest('story4', true); G.questStage = 'deliver';
-    banner('EVERY ROAD BECOMES A RIVER', '14 landmarks · 36 quests · 4 vehicles · 3 endings · 1 drowning map', 30);
+    banner('EVERY ROAD BECOMES A RIVER', '14 landmarks · 36 quests · 4 vehicles · 24 species · 6 bells · 3 endings', 30);
   } else if (name === 'map') {
     G.tideT = 40;
     const [x, y, ang] = roadPt('festival', 'belltower', 0.4);
@@ -820,8 +858,8 @@ function stageShot(name) {
     G.tideT = 152;
     const [x, y, ang] = roadPt('harbor', 'orchard', 0.17);
     Object.assign(player, { x, y, angle: ang, vehicle: 'boat', speed: 318, fuel: 86, health: 95, stamina: 90 });
-    cam.x = x - 150; cam.y = y + 30; cam.zoom = 0.72;
-    trackQuest('race4', true); G.questStage = 'deliver'; G.raceTimer = 62; G.vexProgress = 0.41;
+    cam.x = x + 40; cam.y = y - 170; cam.zoom = 0.84;
+    trackQuest('race4', true); G.questStage = 'deliver'; G.raceTimer = 62; G.vexProgress = 0.1;
     banner('🌙 TIDE IN — THE STREETS ARE CANALS', 'Sail the flooded roads, or take the dry riverbeds', 30);
   } else if (name === 'ending') {
     G.tideT = 224;
@@ -838,7 +876,7 @@ function stageShot(name) {
   G.tide = tideAt(G.tideT); lastPhase = G.tide.phase;
   G.nearestId = nearestLandmark(player.x, player.y).id;
   computeRoute();
-  if (name === 'night') G.vexProgress = 0.41; // route recompute must not reset the race
+  if (name === 'night') { G.vexProgress = 0.1; G.vexPos = routePointAt(0.1); } // Vex in frame, astern
 }
 
 let last = performance.now();
